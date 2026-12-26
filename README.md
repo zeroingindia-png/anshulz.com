@@ -1,2 +1,6 @@
 # anshulz.com
-The way out of anshulkumar.in. Made by make.py in that repository; change it there. Photographs by Anshul Kumar; please do not reuse them.
+Anshul Kumar's own site: a ring of light made of 857 photographs he took, one stop for each thing he makes.
+
+Made by `make.py` in the anshulkumar.in repository. Don't edit these files by hand.
+
+Photographs by Anshul Kumar. Please don't reuse them.
