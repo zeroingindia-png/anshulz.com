@@ -13,7 +13,8 @@ function words(u) {
   stops.forEach((s, i) => { const o = clamp(1.6 - Math.abs(u - i) * 4.4); if (s.o !== o) { s.o = o; s.style.opacity = o; s.style.visibility = o ? 'visible' : 'hidden'; s.style.transform = calm ? '' : `translateY(${((i - u) * 46).toFixed(1)}px)`; } });
   const n = Math.round(u); if (n !== last) { last = n; nav.forEach((a) => a.getAttribute('href') === '#' + stops[n].id ? a.setAttribute('aria-current', 'true') : a.removeAttribute('aria-current')); const c = $('#go [aria-current]'), g = $('#go'); if (c && g.scrollWidth > g.clientWidth) g.scrollTo({ left: c.offsetLeft - g.clientWidth / 2 + c.offsetWidth / 2, behavior: calm ? 'auto' : 'smooth' }); root.classList.toggle('in', n > 0); }
 }
-const jump = (i, soft = true) => scrollTo({ top: i * H + 1, behavior: calm || !soft ? 'auto' : 'smooth' });
+let gl1 = 0, held = 0, rest = 0, was = 0; // our own glide: starts slowly, ends slowly, and stops the moment a hand takes over
+const jump = (i, soft = true) => { cancelAnimationFrame(gl1); if (calm || !soft) return scrollTo({ top: i * H + 1, behavior: 'auto' }); const a = scrollY, b = i * H + 1, ms = Math.min(2200, 900 + Math.abs(b - a) / H * 260), t0 = performance.now(); const go = (n) => { const p = clamp((n - t0) / ms), e = p < .5 ? 4 * p * p * p : 1 - (2 - 2 * p) ** 3 / 2; scrollTo({ top: a + (b - a) * e, behavior: 'auto' }); if (p < 1) gl1 = requestAnimationFrame(go); else gl1 = 0; }; gl1 = requestAnimationFrame(go); };
 D.addEventListener('click', (e) => { const a = e.target.closest('a[href^="#"]'); if (!a) return; const i = stops.findIndex((s) => '#' + s.id === a.getAttribute('href')); if (i < 0) return; e.preventDefault(); history.replaceState(null, '', i ? a.getAttribute('href') : location.pathname); jump(i); });
 stops.forEach((s, i) => s.addEventListener('focusin', () => { if (Math.abs(want() - i) > .4) jump(i, false); }));
 
@@ -67,7 +68,7 @@ async function start() {
   if (!calm) { const C = tall() ? 64 : 100, Rw = Math.round(C * 1.375), hh = 3.24, ww = hh * 1240 / 1280, M = [], sm = D.createElement('canvas'); sm.width = C; sm.height = Rw; const g2 = sm.getContext('2d'); g2.imageSmoothingQuality = 'high'; if (!me.complete) await new Promise((ok) => { me.addEventListener('load', ok); me.addEventListener('error', ok); }); g2.drawImage(me, 0, 0, C, Rw); const cells = g2.getImageData(0, 0, C, Rw).data; for (let r = 0; r < Rw; r++) for (let c = 0; c < C; c++) { const j = r * C + c, al = cells[j * 4 + 3]; if (al < 12) continue; M.push(((c + .5) / C - .55) * ww, (.36 - (r + .5) / Rw) * hh, al / 255, ww / C, data.m[(j * 7919) % data.m.length], rnd(), cells[j * 4] / 255, cells[j * 4 + 1] / 255, cells[j * 4 + 2] / 255); } nM = M.length / 9; vM = vao(pM, { b: buf(new Float32Array(M)), n: 9, f: [['a', 4, 0], ['b', 2, 4], ['e', 3, 6]] }); }
   tex.atlas = await picture(tall() || navigator.connection?.saveData ? 'h/atlas-s.webp' : 'atlas.webp', true); ready = 1; t0 = performance.now(); root.classList.add('lit'); wake(); grab();
 }
-const asked = {}; function grab() { const g = gate(Math.round(cur)); for (const i of [g, g + 1, g - 1, g + 2]) { const k = KEY[gate(i)]; if (k && k !== 'me' && !asked[k]) { asked[k] = 1; picture(`h/${k}.webp`).then((t) => { tex[k] = t; }, () => {}); } } }
+const asked = {}; function grab() { const g = gate(Math.round(cur)); for (const i of [g, g + 1, g - 1, g + 2]) { const k = KEY[gate(i)]; if (k && k !== 'me' && !asked[k]) { asked[k] = 1; picture(`h/${k === 'sun' ? (OUT ? k : 'sign') : k === 'built' ? k : k + '-logo'}.webp`).then((t) => { tex[k] = t; }, () => {}); } } }
 const cam = (g) => { const i = Math.floor(g), f = g - i; return (i + (calm ? Math.round(f) : ss((f - .1) / .8))) * GAP; };
 function draw(now) {
   const g = OUT ? N - 1 - cur : cur, z = cam(g), S = [cv.width, cv.height], d = cv.width / W, open = calm ? 1 : ss((now - t0) / 2600);
@@ -85,16 +86,20 @@ function draw(now) {
 }
 
 // ---------- the loop: runs only while someone can see it, and gives way on a slow phone ----------
-let on = 0, prev = 0, slow = 0, go = 0; const aim = [0, 0];
+let on = 0, prev = 0, slow = 0, go = 0, vel = 0; const aim = [0, 0];
 function wake() { if (!on && ready && !D.hidden) { on = 1; prev = performance.now(); requestAnimationFrame(tick); } }
 function tick(now) {
   if (D.hidden) { on = 0; return; } const dt = Math.min(now - prev, 100); prev = now; const u = want();
-  if (calm) cur = Math.round(u); else { cur += (u - cur) * (1 - Math.exp(-dt / 95)); if (Math.abs(u - cur) < .0004) cur = u; T += dt / 1000 * (1 + Math.min(6, Math.abs(u - cur) * 26)); tilt[0] += (aim[0] - tilt[0]) * .06; tilt[1] += (aim[1] - tilt[1]) * .06; lens += ((ptr[2] ? 1 : 0) - lens) * .1; { const f = cur - Math.floor(cur); go = ss((Math.min(f, 1 - f) - .13) * 6); } }
+  if (calm) cur = Math.round(u); else { for (let k = 0, h = dt / 4000; k < 4; k++) { vel += (56 * (u - cur) - 15 * vel) * h; cur += vel * h; } if (Math.abs(u - cur) < .0004 && Math.abs(vel) < .002) { cur = u; vel = 0; } T += dt / 1000 * (1 + Math.min(2.2, Math.abs(vel) * 1.1)); tilt[0] += (aim[0] - tilt[0]) * .06; tilt[1] += (aim[1] - tilt[1]) * .06; lens += ((ptr[2] ? 1 : 0) - lens) * .1; { const f = cur - Math.floor(cur); go = ss((Math.min(f, 1 - f) - .13) * 6); } }
   words(cur); grab(); draw(now); sing(Math.abs(u - cur));
   if (!calm && scale > .55 && now - t0 > 3500) { slow = dt > 27 ? slow + 1 : Math.max(0, slow - .5); if (slow > 40) { scale *= .82; slow = 0; fit(); } }
   if (calm && drawn === cur && now - t0 > 600) { on = 0; return; } drawn = cur; requestAnimationFrame(tick);
 }
-addEventListener('scroll', () => { if (!ready) words(want()); wake(); }, { passive: true }); addEventListener('resize', () => { const i = Math.round(cur), wide = innerWidth !== W; fit(); if (wide) jump(i, false); wake(); }); D.addEventListener('visibilitychange', wake);
+addEventListener('scroll', () => { if (!ready) words(want()); wake(); if (calm || gl1) return; clearTimeout(rest); rest = setTimeout(settle, 170); }, { passive: true });
+// when the hand rests between two stops, drift on to the one it was heading for
+function settle() { if (held || gl1 || root.classList.contains('flat')) return; const u = want(), i = Math.round(was), d = u - i, to = Math.abs(d) < .16 ? i : Math.abs(d) < 1 ? i + Math.sign(d) : Math.round(u); if (Math.abs(u - to) > .004) jump(to); was = to; }
+for (const e of ['wheel', 'touchstart', 'keydown', 'pointerdown']) addEventListener(e, () => { cancelAnimationFrame(gl1); gl1 = 0; clearTimeout(rest); if (e === 'touchstart') held = 1; else if (e !== 'wheel') rest = setTimeout(settle, 260); }, { passive: true });
+for (const e of ['touchend', 'touchcancel']) addEventListener(e, () => { held = 0; clearTimeout(rest); rest = setTimeout(settle, 200); }, { passive: true }); addEventListener('resize', () => { const i = Math.round(cur), wide = innerWidth !== W; fit(); if (wide) jump(i, false); wake(); }); D.addEventListener('visibilitychange', wake);
 addEventListener('pointermove', (e) => { if (e.pointerType === 'touch') return; ptr = [e.clientX, e.clientY, 1]; aim[0] = (e.clientX / W - .5) * -.34; aim[1] = (e.clientY / H - .5) * .3; }, { passive: true }); D.addEventListener('pointerleave', () => { ptr[2] = 0; aim[0] = aim[1] = 0; });
 cv.addEventListener('webglcontextlost', (e) => { e.preventDefault(); ready = 0; root.classList.remove('gl', 'lit'); root.classList.add('flat'); });
 
